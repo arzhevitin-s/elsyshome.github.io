@@ -157,6 +157,7 @@ async function sendLead(formId,noteId,type){
        style:state.concept || '',
        fixture:state.fixture || '',
        price:'', // Previous 559/599 prices are no longer approved.
+       name:String(fd.get('name') || '').trim(),
        phone:String(fd.get('phone') || '').trim(),
        contact:String(fd.get('contact') || ''),
        visit_date:String(fd.get('visit_date') || ''),
