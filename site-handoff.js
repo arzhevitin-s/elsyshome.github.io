@@ -32,8 +32,10 @@ async function bathContinueInVK(button, intent, formId) {
     link.href = 'https://vk.ru/write-207179302?ref=bath_site&ref_source=' + result.token;
     link.textContent = 'Открыть диалог с Ланой'; link.className = 'cta';
     link.rel = 'noopener noreferrer';
-    status.replaceChildren(document.createTextNode('Вариант сохранён на 30 минут. Откройте диалог и отправьте «Продолжить» — Лана получит ваш выбор. '), link);
+    status.replaceChildren(document.createTextNode('Открываем ВК с выбранной комплектацией. Если переход не произошёл: '), link);
     goal('lana_handoff_created', {intent});
+    // Same-tab navigation works after the async request without popup permission.
+    window.location.assign(link.href);
   } catch (error) {
     status.textContent = error.message === 'CONSENT'
       ? 'Для передачи заполненных данных отметьте согласие на их обработку.'
