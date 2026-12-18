@@ -142,7 +142,8 @@
       <div class="chosen-summary" id="bookingSummary"></div>
     </div>
     <form id="bookingForm" class="booking-form">
-      <label>Дата замера <em>обязательно</em><input type="date" id="visitDate" name="visit_date" required></label>
+      <label>Удобная дата <span class="muted">(необязательно)</span><input type="date" id="visitDate" name="visit_date"></label>
+      <label>Как к вам обращаться? <em>обязательно</em><input name="name" autocomplete="given-name" maxlength="80" placeholder="Ваше имя" required></label>
       <label>Телефон <em>обязательно</em><input name="phone" type="tel" placeholder="+7 ..." required></label>
       <fieldset><legend>Как связаться?</legend>
         <label class="radio"><input type="radio" name="contact" value="Звонок" checked> Позвонить</label>
@@ -155,10 +156,10 @@
   и ознакомлен(а) с <a href="privacy.html" target="_blank">Политикой конфиденциальности</a>.</span>
 </label>
 
-      <button class="cta full" type="submit">Отправить пожелание по дате</button>
+      <button class="cta full" type="submit">Заказать бесплатный выезд</button>
       <button hidden type="button" class="secondary" data-lana-intent="booking" data-form="bookingForm" data-status="lanaBookingStatus">Продолжить запись в ВК</button>
       <p id="lanaBookingStatus" role="status" aria-live="polite"></p>
-      <p class="note" id="bookingNote">Точное время согласуем после заявки.</p>
+      <p class="note" id="bookingNote">ВК не нужен. Специалист позвонит и согласует день и время бесплатного выезда.</p>
     </form>
   </div>
 </section>
@@ -174,6 +175,7 @@
     <form id="remoteForm" class="booking-form">
       <label>Примерные размеры <em>обязательно</em><input name="size" placeholder="Например: 1,7 × 2,2 м, высота 2,5 м" required></label>
       <label>Фото ванной от входа <span class="muted">(файл здесь не загружается; отправьте фото в диалоге со специалистом)</span><input name="photo" type="file" accept="image/*"></label>
+      <label>Как к вам обращаться? <em>обязательно</em><input name="name" autocomplete="given-name" maxlength="80" placeholder="Ваше имя" required></label>
       <label>Телефон <em>обязательно</em><input name="phone" type="tel" placeholder="+7 ..." required></label>
       <fieldset><legend>Как связаться?</legend>
         <label class="radio"><input type="radio" name="contact" value="Звонок" checked> Позвонить</label>
@@ -230,7 +232,7 @@
   <div class="brand-note">Публичное название на сайте используется на русском языке: «ЭЛСИС ХОУМ».</div>
 </footer>
 
-<script src="script.js?v=20261218-lana1"></script>
+<script src="script.js?v=20261218-lead2"></script>
 <script src="site-handoff.js?v=20261218-lana1"></script>
 </body>
 </html>
