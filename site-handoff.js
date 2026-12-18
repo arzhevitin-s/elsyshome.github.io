@@ -29,7 +29,7 @@ async function bathContinueInVK(button, intent, formId) {
     const result = await response.json();
     if (result.ok !== true || !/^[a-f0-9]{64}$/.test(result.token || '')) throw new Error('SERVER');
     const link = document.createElement('a');
-    link.href = 'https://vk.ru/write-207179302?ref=bath_site&ref_source=' + result.token;
+    link.href = 'https://vk.ru/app5898182_-207179302#s=4137373&force=1&utm_source=website&utm_medium=handoff&utm_campaign=bath_lana&utm_content=' + result.token;
     link.textContent = 'Открыть диалог с Ланой'; link.className = 'cta';
     link.rel = 'noopener noreferrer';
     status.replaceChildren(document.createTextNode('Открываем ВК с выбранной комплектацией. Если переход не произошёл: '), link);
