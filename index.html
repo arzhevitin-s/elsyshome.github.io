@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Готовая ванная под ключ — выберите свой вариант</title>
-<meta name="description" content="Соберите свою готовую ванную за 30 секунд. Ванна — 559 000 ₽, душ — 599 000 ₽. Затем выберите дату технического замера.">
+<meta name="description" content="Соберите свою готовую ванную за 30 секунд. Выберите комплектацию и обсудите стоимость со специалистом. Затем выберите дату технического замера.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body id="top">
@@ -31,10 +31,10 @@
     <div>
       <div class="eyebrow">ЭЛСИС ХОУМ · ГОТОВАЯ ВАННАЯ</div>
       <h1>Соберите свою ванную за 30 секунд</h1>
-      <p class="lead">Выберите ванну или душ, цветовую концепцию и фурнитуру. Сразу увидите готовый вариант и фиксированную цену для стандартного объекта.</p>
+      <p class="lead">Выберите ванну или душ, цветовую концепцию и фурнитуру. Сразу увидите готовый вариант. Стоимость уточним с учётом вашего санузла и состава работ.</p>
       <div class="prices">
-        <div><span>С ванной</span><strong>559 000 ₽</strong></div>
-        <div><span>С душем</span><strong>599 000 ₽</strong></div>
+        <div><span>С ванной</span><strong>Стоимость уточняется</strong></div>
+        <div><span>С душем</span><strong>Стоимость уточняется</strong></div>
       </div>
       <a class="cta" href="#quiz">Собрать свою ванную</a>
       <p class="fine">Базовый срок — 30 календарных дней. Финальные цена и срок подтверждаются после технического замера.</p>
@@ -53,8 +53,8 @@
     <div class="quiz-step active" data-step="1">
       <h3>1. Что вам подходит?</h3>
       <div class="choice-grid two-choice">
-        <button class="choice" data-key="kind" data-value="Ванна"><img src="assets/bath_3.jpg" alt="Ванна"><strong>Ванна</strong><span>559 000 ₽</span></button>
-        <button class="choice" data-key="kind" data-value="Душ"><img src="assets/shower_3.jpg" alt="Душ"><strong>Душ</strong><span>599 000 ₽</span></button>
+        <button class="choice" data-key="kind" data-value="Ванна"><img src="assets/bath_3.jpg" alt="Ванна"><strong>Ванна</strong><span>Стоимость уточняется</span></button>
+        <button class="choice" data-key="kind" data-value="Душ"><img src="assets/shower_3.jpg" alt="Душ"><strong>Душ</strong><span>Стоимость уточняется</span></button>
       </div>
     </div>
 
@@ -82,11 +82,13 @@
           <div class="eyebrow">ВАШ ВАРИАНТ</div>
           <h3 id="resultTitle"></h3>
           <div class="result-price" id="resultPrice"></div>
-          <p>Для стандартного объекта в цену входят работы, материалы, сантехника, комплектация, доставка, вывоз мусора и уборка.</p>
+          <p>Обсудим состав работ, материалы, сантехнику и комплектацию. Итоговую стоимость подтвердим после проверки объекта.</p>
           <div class="result-actions">
-            <button class="cta" id="bookVisit">Выбрать дату замера</button>
+            <button hidden type="button" class="cta" data-lana-intent="booking" data-status="lanaResultStatus">Выбрать время выезда в ВК</button>
+            <button class="secondary" id="bookVisit">Оставить заявку на сайте</button>
             <button class="secondary" id="remoteOffer">Получить предложение без выезда</button>
           </div>
+          <p id="lanaResultStatus" role="status" aria-live="polite"></p>
           <button class="text-btn" id="restartQuiz">Изменить выбор</button>
         </div>
       </div>
@@ -153,7 +155,9 @@
   и ознакомлен(а) с <a href="privacy.html" target="_blank">Политикой конфиденциальности</a>.</span>
 </label>
 
-      <button class="cta full" type="submit">Забронировать дату замера</button>
+      <button class="cta full" type="submit">Отправить пожелание по дате</button>
+      <button hidden type="button" class="secondary" data-lana-intent="booking" data-form="bookingForm" data-status="lanaBookingStatus">Продолжить запись в ВК</button>
+      <p id="lanaBookingStatus" role="status" aria-live="polite"></p>
       <p class="note" id="bookingNote">Точное время согласуем после заявки.</p>
     </form>
   </div>
@@ -169,7 +173,7 @@
     </div>
     <form id="remoteForm" class="booking-form">
       <label>Примерные размеры <em>обязательно</em><input name="size" placeholder="Например: 1,7 × 2,2 м, высота 2,5 м" required></label>
-      <label>Фото ванной от входа <span class="muted">(можно приложить; пока свяжемся и попросим отправить его в MAX)</span><input name="photo" type="file" accept="image/*"></label>
+      <label>Фото ванной от входа <span class="muted">(файл здесь не загружается; отправьте фото в диалоге со специалистом)</span><input name="photo" type="file" accept="image/*"></label>
       <label>Телефон <em>обязательно</em><input name="phone" type="tel" placeholder="+7 ..." required></label>
       <fieldset><legend>Как связаться?</legend>
         <label class="radio"><input type="radio" name="contact" value="Звонок" checked> Позвонить</label>
@@ -183,6 +187,8 @@
 </label>
 
       <button class="cta full" type="submit">Получить предварительное предложение</button>
+      <button hidden type="button" class="secondary" data-lana-intent="remote" data-form="remoteForm" data-status="lanaRemoteStatus">Обсудить выбранный вариант в ВК</button>
+      <p id="lanaRemoteStatus" role="status" aria-live="polite"></p>
       <p class="note" id="remoteNote">Финальная цена фиксируется после технической проверки объекта.</p>
     </form>
   </div>
@@ -225,5 +231,6 @@
 </footer>
 
 <script src="script.js"></script>
+<script src="site-handoff.js"></script>
 </body>
 </html>
