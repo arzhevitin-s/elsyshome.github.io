@@ -43,7 +43,8 @@ function setupAnalyticsConsent(){
   const banner=document.getElementById('cookieBanner');
   const decision=localStorage.getItem('elsys_analytics_consent');
   if(decision==='yes'){ loadMetrika(); }
-  else if(decision!=='no'){ banner.hidden=false; }
+  else if(decision!=='no' && banner){ banner.hidden=false; }
+  if (!banner || !document.getElementById('cookieAccept') || !document.getElementById('cookieDecline')) return;
 
   document.getElementById('cookieAccept').addEventListener('click',()=>{
     localStorage.setItem('elsys_analytics_consent','yes');
@@ -60,18 +61,18 @@ function setupAnalyticsConsent(){
 
 const state={kind:'',concept:'',fixture:''};
 const map={
- 'Светлая|Ванна|Светлая фурнитура':['assets/bath_1.jpg','559 000 ₽'],
- 'Светлая|Ванна|Тёмная фурнитура':['assets/bath_2.jpg','559 000 ₽'],
- 'Светлая|Душ|Светлая фурнитура':['assets/shower_1.jpg','599 000 ₽'],
- 'Светлая|Душ|Тёмная фурнитура':['assets/shower_2.jpg','599 000 ₽'],
- 'Тёплая|Ванна|Светлая фурнитура':['assets/bath_3.jpg','559 000 ₽'],
- 'Тёплая|Ванна|Тёмная фурнитура':['assets/bath_4.jpg','559 000 ₽'],
- 'Тёплая|Душ|Светлая фурнитура':['assets/shower_3.jpg','599 000 ₽'],
- 'Тёплая|Душ|Тёмная фурнитура':['assets/shower_4.jpg','599 000 ₽'],
- 'Тёмная|Ванна|Светлая фурнитура':['assets/bath_5.jpg','559 000 ₽'],
- 'Тёмная|Ванна|Тёмная фурнитура':['assets/bath_6.jpg','559 000 ₽'],
- 'Тёмная|Душ|Светлая фурнитура':['assets/shower_5.jpg','599 000 ₽'],
- 'Тёмная|Душ|Тёмная фурнитура':['assets/shower_6.jpg','599 000 ₽']
+ 'Светлая|Ванна|Светлая фурнитура':['assets/bath_1.jpg','Стоимость уточняется'],
+ 'Светлая|Ванна|Тёмная фурнитура':['assets/bath_2.jpg','Стоимость уточняется'],
+ 'Светлая|Душ|Светлая фурнитура':['assets/shower_1.jpg','Стоимость уточняется'],
+ 'Светлая|Душ|Тёмная фурнитура':['assets/shower_2.jpg','Стоимость уточняется'],
+ 'Тёплая|Ванна|Светлая фурнитура':['assets/bath_3.jpg','Стоимость уточняется'],
+ 'Тёплая|Ванна|Тёмная фурнитура':['assets/bath_4.jpg','Стоимость уточняется'],
+ 'Тёплая|Душ|Светлая фурнитура':['assets/shower_3.jpg','Стоимость уточняется'],
+ 'Тёплая|Душ|Тёмная фурнитура':['assets/shower_4.jpg','Стоимость уточняется'],
+ 'Тёмная|Ванна|Светлая фурнитура':['assets/bath_5.jpg','Стоимость уточняется'],
+ 'Тёмная|Ванна|Тёмная фурнитура':['assets/bath_6.jpg','Стоимость уточняется'],
+ 'Тёмная|Душ|Светлая фурнитура':['assets/shower_5.jpg','Стоимость уточняется'],
+ 'Тёмная|Душ|Тёмная фурнитура':['assets/shower_6.jpg','Стоимость уточняется']
 };
 function showStep(n){
  document.querySelectorAll('.quiz-step').forEach(x=>x.classList.remove('active'));
@@ -155,7 +156,7 @@ async function sendLead(formId,noteId,type){
        kind:state.kind || '',
        style:state.concept || '',
        fixture:state.fixture || '',
-       price:state.kind==='Ванна' ? '559000' : state.kind==='Душ' ? '599000' : '',
+       price:'', // Previous 559/599 prices are no longer approved.
        phone:String(fd.get('phone') || '').trim(),
        contact:String(fd.get('contact') || ''),
        visit_date:String(fd.get('visit_date') || ''),
@@ -183,15 +184,15 @@ async function sendLead(formId,noteId,type){
        body:JSON.stringify(obj)
      });
 
-     goal(type==='booking'?'survey_submit':'remote_submit',{
+     goal('lead_transport_sent',{
        contact:obj.contact,
        visit_date:obj.visit_date
      });
 
      note.textContent=type==='booking'
-       ? 'Заявка отправлена. Свяжемся, чтобы согласовать точное время замера.'
-       : 'Заявка отправлена. Свяжемся для предварительного разбора.';
-     form.reset();
+       ? 'Запрос отправлен, но сайт пока не может подтвердить его получение. Для подтверждения свяжитесь с нами. Дата не забронирована.'
+       : 'Запрос отправлен, но сайт пока не может подтвердить его получение. Свяжитесь с нами для подтверждения.';
+     // Keep the filled fields for retry or transfer to Lana; transport is not acceptance.
    } catch(err) {
      console.error(err);
      note.textContent='Не удалось отправить заявку. Позвоните +7 982 495-92-48 или напишите в MAX.';
@@ -222,3 +223,4 @@ document.querySelectorAll('a[href*="max.ru/channel_"]').forEach(a=>a.addEventLis
 document.getElementById('visitDate').addEventListener('change',e=>goal('date_selected',{date:e.target.value}));
 
 setupAnalyticsConsent();
+
