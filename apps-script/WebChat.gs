@@ -10,7 +10,7 @@ function initializeLanaWebPilot() {
 }
 function lanaWebDispatch(r,now) {
   try {return lanaWebHandle(r,now);} catch(e) {
-    const known=['WEB_DISABLED','WEB_AUTH','SESSION_EXPIRED','IN_PROGRESS','LIMIT','CONSENT','BAD_INPUT','AI_UNAVAILABLE','STALE'];
+    const known=['WEB_DISABLED','WEB_AUTH','SESSION_EXPIRED','IN_PROGRESS','LIMIT','CONSENT','BAD_INPUT','AI_UNAVAILABLE','STALE','STORAGE_UNAVAILABLE'];
     const code=known.includes(e.message)?e.message:'TEMPORARY_ERROR';
     console.log('LANA_WEB_ERROR '+code);
     if(code==='WEB_AUTH')return {ok:false,code,text:'Код доступа к проверке не подошёл. Введите код закрытой проверки Ланы, а не ключ ProxyAPI.'};
@@ -24,14 +24,12 @@ function lanaWebLock(fn) {
 }
 function lanaWebQuota(now,kind,max) {
   const p=PropertiesService.getScriptProperties(),key='LW_Q_'+kind,day=bathDay(now);
+  lanaWebPrune(now);
   let q=JSON.parse(p.getProperty(key)||'null');if(!q||q.day!==day)q={day,count:0};
   if(q.count>=max)throw new Error('LIMIT');q.count++;p.setProperty(key,JSON.stringify(q));
 }
-function lanaWebSave(key,s) {
-  const body=JSON.stringify(s);if(Utilities.newBlob(body).getBytes().length>80000)throw new Error('LIMIT');
-  CacheService.getScriptCache().put(key,body,21600);
-}
-function lanaWebReply(s) {return {ok:true,revision:s.rev,mode:s.mode,messages:s.messages,buttons:s.buttons||[],booking:s.booking||null};}
+function lanaWebSave(key,s) {lanaWebPersist(key,s);}
+function lanaWebReply(s) {return {ok:true,expires:s.expires,revision:s.rev,mode:s.mode,messages:s.messages,buttons:s.buttons||[],booking:s.booking||null};}
 function lanaWebHandle(r,now) {
   const p=PropertiesService.getScriptProperties();
   if(p.getProperty('LANA_WEB_ENABLED')!=='pilot')throw new Error('WEB_DISABLED');
@@ -46,18 +44,19 @@ function lanaWebHandle(r,now) {
     const token=(Utilities.getUuid()+Utilities.getUuid()).replace(/-/g,'');const id='web_'+bathHash(token).slice(0,32);
     const choice=config.kind?(' Вы выбрали '+[config.kind,config.concept,config.fixture].filter(Boolean).join(', ').toLowerCase()+'.'):'';
     const greeting='Здравствуйте! Я Лана, помощник ЭЛСИС ХОУМ.'+choice+' Как к вам обращаться?';
-    const s={id,config,rev:0,turns:0,mode:'chat',summary:'',messages:[{role:'assistant',content:greeting}],expires:now.getTime()+21600000,buttons:[],last:null};
+    const s={id,config,rev:0,turns:0,mode:'chat',summary:'',messages:[{role:'assistant',content:greeting}],storageVersion:1,expires:now.getTime()+LANA_WEB_RETENTION_MS,buttons:[],last:null};
     lanaWebSave('lw:'+bathHash(token),s);return Object.assign(lanaWebReply(s),{token});
   });
   if(!/^[a-f0-9]{64}$/.test(String(r.token||'')))throw new Error('SESSION_EXPIRED');
   const key='lw:'+bathHash(r.token);
   if(!['web_resume','web_message','web_calendar','web_forget'].includes(r.action))throw new Error('BAD_INPUT');
   let snapshot=lanaWebLock(()=>{
-    const raw=CacheService.getScriptCache().get(key);if(!raw)throw new Error('SESSION_EXPIRED');
-    const s=JSON.parse(raw);if(s.expires<=now.getTime())throw new Error('SESSION_EXPIRED');
+    const raw=lanaWebLoad(key);if(!raw)throw new Error('SESSION_EXPIRED');
+    const s=JSON.parse(raw);if(s.expires<=now.getTime()){lanaWebDelete(key);throw new Error('SESSION_EXPIRED');}
+    if(!s.storageVersion){s.storageVersion=1;s.expires=now.getTime()+LANA_WEB_RETENTION_MS;lanaWebSave(key,s);}
     if(s.mode==='ended'&&!s.booking&&s.messages.filter(m=>m.role==='user').slice(-1).some(m=>/пока не хочу записываться|посоветуюсь с семь[её]й|пока подумаю/i.test(m.content))){s.mode='chat';s.buttons=[];s.paused=true;lanaWebSave(key,s);}
     if(r.action==='web_resume')return {done:lanaWebReply(s)};
-    if(r.action==='web_forget'){CacheService.getScriptCache().remove(key);return {done:{ok:true}};}
+    if(r.action==='web_forget'){lanaWebDelete(key);return {done:{ok:true}};}
     if(!/^[a-zA-Z0-9_-]{8,80}$/.test(String(r.request_id||'')))throw new Error('BAD_INPUT');
     if(s.last&&s.last.id===r.request_id)return {done:s.last.reply};
     if(Number(r.revision)!==s.rev)throw new Error('STALE');
@@ -92,9 +91,9 @@ function lanaWebHandle(r,now) {
     s.messages.push({role:'user',content:String(r.input).trim()},{role:'assistant',content:answer});
     s.messages=s.messages.slice(-30);s.rev++;s.turns++;delete s.pending;
     const reply=lanaWebReply(s);s.last={id:r.request_id,reply};
-    return lanaWebLock(()=>{const raw=CacheService.getScriptCache().get(key);const current=raw?JSON.parse(raw):null;if(!current||!current.pending||current.pending.id!==r.request_id)throw new Error('STALE');lanaWebSave(key,s);return reply;});
+    return lanaWebLock(()=>{const raw=lanaWebLoad(key);const current=raw?JSON.parse(raw):null;if(!current||!current.pending||current.pending.id!==r.request_id)throw new Error('STALE');lanaWebSave(key,s);return reply;});
   } catch(e) {
-    lanaWebLock(()=>{const raw=CacheService.getScriptCache().get(key);if(raw){const current=JSON.parse(raw);if(current.pending&&current.pending.id===r.request_id){delete current.pending;lanaWebSave(key,current);}}});
+    lanaWebLock(()=>{const raw=lanaWebLoad(key);if(raw){const current=JSON.parse(raw);if(current.pending&&current.pending.id===r.request_id){delete current.pending;lanaWebSave(key,current);}}});
     throw e;
   }
 }
