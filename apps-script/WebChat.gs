@@ -12,6 +12,9 @@ function lanaWebDispatch(r,now) {
   try {return lanaWebHandle(r,now);} catch(e) {
     const known=['WEB_DISABLED','WEB_AUTH','SESSION_EXPIRED','IN_PROGRESS','LIMIT','CONSENT','BAD_INPUT','AI_UNAVAILABLE','STALE'];
     const code=known.includes(e.message)?e.message:'TEMPORARY_ERROR';
+    console.log('LANA_WEB_ERROR '+code);
+    if(code==='WEB_AUTH')return {ok:false,code,text:'Код доступа к проверке не подошёл. Введите код закрытой проверки Ланы, а не ключ ProxyAPI.'};
+    if(code==='WEB_DISABLED')return {ok:false,code,text:'Закрытая проверка сейчас выключена. Обратитесь к организатору теста.'};
     return {ok:false,code,text:code==='SESSION_EXPIRED'?'Сессия истекла. Начните новый разговор.':code==='IN_PROGRESS'?'Предыдущий ответ ещё готовится. Повторите отправку чуть позже.':code==='LIMIT'?'Достигнут лимит тестового диалога. Свяжитесь со специалистом по телефону +7 982 495-92-48.':'Сейчас не получается подготовить ответ. Попробуйте ещё раз или позвоните +7 982 495-92-48. Запись этим сообщением не подтверждается.'};
   }
 }
@@ -106,6 +109,7 @@ function lanaWebIsCalendarInput(s,input) {
   if(flow.stage==='times')return /^(?:в\s*)?(10|12|15|17|19)(?::00)?$/i.test(value);
   if(['phone','address','contact'].includes(flow.stage)) {
     const contact=bathParseContact(value);
+    if(contact.error)return true;
     if(flow.stage==='phone')return Boolean(contact.phone)&&!contact.address;
     return Boolean(contact.phone)||(/\d/.test(value)&&/(пермь|ул\.?|улица|дом|д\.|проспект|пр-т|переулок|бульвар|шоссе|кв\.?)/i.test(value));
   }
