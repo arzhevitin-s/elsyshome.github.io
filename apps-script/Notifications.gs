@@ -67,6 +67,7 @@ function lanaWebNotificationSend(id, now) {
   });
 }
 function retryLanaWebNotifications() {
+  try{if(typeof cleanupLanaWebSessions==='function')cleanupLanaWebSessions();}catch(e){console.log('LANA_SESSION_CLEANUP_PENDING');}
   const now=new Date(), p=PropertiesService.getScriptProperties();
   // Recover confirmed bookings even if the request stopped before enqueueing.
   const all=p.getProperties();
