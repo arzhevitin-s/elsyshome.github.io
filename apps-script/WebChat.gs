@@ -76,7 +76,7 @@ function lanaWebHandle(r,now) {
       s.buttons=Array.from({length:7},(_,i)=>flow['bath_btn_'+(i+1)]).filter(Boolean);
       s.mode=flow.bath_flow_route==='continue'?'calendar':'ended';
       if(flow.bath_flow_route==='human')answer='Чтобы обсудить вопрос со специалистом, позвоните +7 982 495-92-48. Автоматическая запись не создана.';
-      if(flow.bath_booking_id){s.booking={id:flow.bath_booking_id,start:flow.bath_booking_start};answer+='\nЭто тестовая запись.';}
+      if(flow.bath_booking_id){s.booking={id:flow.bath_booking_id,start:flow.bath_booking_start};answer+='\nЭто тестовая запись.';lanaWebNotifyBooking(flow,now);}
     } else {
       const result=lanaWebAI(s,String(r.input),p.getProperty('LANA_PROXY_KEY'),now);
       s.summary=result.summary;answer=result.reply;
