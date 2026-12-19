@@ -42,4 +42,30 @@ test('legacy cached session migrates without losing history',()=>{const token='a
 test('forget removes durable chunks and related contact state',()=>{const token='a'.repeat(64);props.set('BATH_FLOW_web_legacy','contact');assert(call({action:'web_forget',token}).ok);assert(!props.has('BATH_FLOW_web_legacy'));assert(![...props.keys()].some(k=>k.includes(ctx.bathHash(token))));});
 test('storage cap rejects update without damaging saved session',()=>{const key='lw:'+ctx.bathHash(a.token),before=ctx.lanaWebLoad(key);props.set('unrelated-padding','x'.repeat(360000));assert.throws(()=>ctx.lanaWebSave(key,JSON.parse(before)),/STORAGE_UNAVAILABLE/);props.delete('unrelated-padding');assert.equal(ctx.lanaWebLoad(key),before);});
 test('expiry cleanup removes history even without client return',()=>{ctx.lanaWebPrune(new Date(now.getTime()+8*86400000));assert(![...props.keys()].some(k=>k.startsWith('LW_SESSION_')||k.startsWith('LW_DATA_')));assert.equal(call({action:'web_resume',token:a.token}).code,'SESSION_EXPIRED');});
-console.log(count+' tests passed; mocked AI/calendar, not live verification.');
+
+vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/Notifications.gs','utf8'),ctx);
+props.set('LANA_VK_COMMUNITY_TOKEN','test-vk-key');let vkCalls=[],vkFailure=false,calendarReads=0;
+ctx.Calendar={Events:{get(){calendarReads++;throw new Error('Consultation must not read calendar')}}};
+ctx.BATH={BOOKING_CALENDAR:'test-calendar'};
+ctx.UrlFetchApp.fetch=(url,opt)=>{assert.equal(url,'https://api.vk.com/method/messages.send');vkCalls.push(opt.payload);return {getResponseCode:()=>200,getContentText:()=>JSON.stringify(vkFailure?{error:{error_code:6}}:{response:123})}};
+ctx.lanaWebAI=()=>({reply:'Подключим специалиста.',summary:'Имя: Марина. Пермь. Хочет душ; интересуется материалами. На замер пока не готова.',route:'human'});
+let h;
+function handoffStart(){h=call({action:'web_start',consent:true,config:{kind:'Душ'}});return step('Хочу консультацию специалиста без замера')}
+let requestSequence=100;
+function step(input,extra={}){const request={action:h.mode==='handoff'?'web_handoff':'web_message',token:h.token,revision:h.revision,request_id:'handoff-'+(++requestSequence),input,...extra};const response=call(request);if(response.ok)h={...response,token:h.token};return {request,response}}
+test('AI human route starts separate consultation without calendar',()=>{const before=books;handoffStart();assert.equal(h.mode,'handoff');assert.equal(books,before);assert.equal(vkCalls.length,0)});
+test('consultation asks only phone after question',()=>{step('Можно ли купить материалы самостоятельно?');assert.match(h.messages.at(-1).content,/телефон/);assert(!h.messages.at(-1).content.includes('адрес'));assert.equal(vkCalls.length,0)});
+test('invalid phone cannot advance or send consultation',()=>{step('890010020000');assert.match(h.messages.at(-1).content,/11 цифр/);assert(!h.buttons.includes('Отправить специалисту'));assert.equal(vkCalls.length,0)});
+test('phone purpose explained without losing question',()=>{step('Зачем телефон?');assert.match(h.messages.at(-1).content,/ответить лично/);});
+test('valid formatted phone creates preview only',()=>{step('+7 (900) 000-00-00');assert(h.buttons.includes('Отправить специалисту'));assert.match(h.messages.at(-1).content,/материалы самостоятельно/);assert.equal(vkCalls.length,0)});
+test('reopen restores pending consultation',()=>{cache.clear();const r=call({action:'web_resume',token:h.token});assert.equal(r.mode,'handoff');assert(r.buttons.includes('Отправить специалисту'))});
+test('contact and question editable before confirmation',()=>{step('Изменить вопрос');step('Как согласуем закупку материалов?');assert.match(h.messages.at(-1).content,/согласуем закупку/);step('Изменить телефон');step('8 900 000 00 01');assert.match(h.messages.at(-1).content,/\+79000000001/);assert.equal(vkCalls.length,0)});
+let submitted;
+test('confirmed consultation sends question contact context to fixed owner only',()=>{submitted=step('Отправить специалисту');assert(submitted.response.ok);assert.equal(vkCalls.length,1);assert.equal(vkCalls[0].user_id,'278377625');assert.match(vkCalls[0].message,/согласуем закупку/);assert.match(vkCalls[0].message,/Марина/);assert.match(vkCalls[0].message,/\+79000000001/);assert.equal(calendarReads,0);assert.equal(h.mode,'chat');assert(!h.booking)});
+test('repeat consultation confirmation is idempotent',()=>{const r=call(submitted.request);assert(r.ok);assert.equal(vkCalls.length,1);assert.equal(r.revision,h.revision)});
+test('consultation refusal does not send and preserves dialogue',()=>{handoffStart();step('Передать текущий вопрос');step('Вернуться к диалогу');assert.equal(h.mode,'chat');assert.equal(vkCalls.length,1);assert(h.messages.length>3)});
+test('already known booking phone is reused but requires confirmation',()=>{h=call({action:'web_start',consent:true});const key='lw:'+ctx.bathHash(h.token),s=JSON.parse(ctx.lanaWebLoad(key));props.set('BATH_FLOW_'+s.id,JSON.stringify({phone:'+79000000000'}));step('Специалист');step('Есть ли рассрочка?');assert(h.buttons.includes('Отправить специалисту'));assert.equal(vkCalls.length,1)});
+test('VK outage queues consultation and retry keeps same random id',()=>{vkFailure=true;step('Отправить специалисту');assert(h.messages.at(-1).content.includes('принята'));const q=[...props.values()].map(v=>{try{return JSON.parse(v)}catch{return null}}).find(v=>v&&v.kind==='consultation'&&v.status==='pending');assert(q);const before=vkCalls.length;ctx.lanaWebNotificationSend(q.id,now);assert.equal(vkCalls.length,before);vkFailure=false;ctx.lanaWebNotificationSend(q.id,new Date(+now+300001));assert.equal(vkCalls.at(-1).random_id,vkCalls.at(-2).random_id);assert.equal(JSON.parse(props.get('LW_VK_'+q.id)).status,'sent');assert.equal(calendarReads,0)});
+test('accepted queue survives interruption before session commit',()=>{handoffStart();step('Передать текущий вопрос');step('+79000000000');const key='lw:'+ctx.bathHash(h.token),s=JSON.parse(ctx.lanaWebLoad(key));ctx.lanaWebConsultationEnqueue(s,now);const before=vkCalls.length;const r=call({action:'web_resume',token:h.token});assert.equal(r.mode,'chat');assert.match(r.messages.at(-1).content,/принята/);assert.equal(vkCalls.length,before)});
+console.log(count+' tests passed; mocked AI/calendar/VK, not live verification.');
+
