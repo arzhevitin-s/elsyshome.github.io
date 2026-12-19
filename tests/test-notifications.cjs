@@ -1,0 +1,19 @@
+const fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+let props=new Map([['LANA_VK_COMMUNITY_TOKEN','secret-test-key']]),calls=[],fail=false,cancelled=false;
+const ctx={console:{log(){}},Date,PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)||null,setProperty:(k,v)=>props.set(k,v),getProperties:()=>Object.fromEntries(props),deleteProperty:k=>props.delete(k)})},lanaWebLock:fn=>fn(),bathHash:s=>crypto.createHash('sha256').update(s).digest('hex'),BATH:{BOOKING_CALENDAR:'booking-only'},Calendar:{Events:{get:(cal,id)=>{assert.equal(cal,'booking-only');return {id,status:cancelled?'cancelled':'confirmed'}}}},UrlFetchApp:{fetch:(url,opt)=>{assert.equal(url,'https://api.vk.com/method/messages.send');calls.push(opt.payload);return {getResponseCode:()=>200,getContentText:()=>JSON.stringify(fail?{error:{error_code:6,request_params:[{key:'access_token',value:'secret-test-key'}]}}:{response:1234})};}}};
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/Notifications.gs','utf8'),ctx);
+const now=new Date(),flow={bath_booking_id:'bath1234567890',bath_owner_summary:'Имя: Анна\nАдрес: ТЕСТ\nТелефон: +79000000000'};
+let n=0;function test(name,fn){fn();n++;console.log('PASS '+name)}
+function state(id=flow.bath_booking_id){return JSON.parse(props.get('LW_VK_'+id))}
+test('no notification before booking exists',()=>{ctx.lanaWebNotifyBooking({},now);assert.equal(calls.length,0)});
+test('confirmed booking sends fixed owner full summary',()=>{ctx.lanaWebNotifyBooking(flow,now);assert.equal(calls.length,1);assert.equal(calls[0].user_id,'278377625');assert(calls[0].message.includes(flow.bath_owner_summary));assert.equal(state().status,'sent')});
+test('retry confirmation does not duplicate notification',()=>{ctx.lanaWebNotifyBooking(flow,now);assert.equal(calls.length,1)});
+test('sent marker retains no contacts or token',()=>{assert(!JSON.stringify(state()).includes('Анна'));assert(!JSON.stringify(state()).includes('secret-test-key'))});
+const second={...flow,bath_booking_id:'bath2234567890'};
+test('VK error queues retry without throwing to booking',()=>{fail=true;ctx.lanaWebNotifyBooking(second,now);assert.equal(state(second.bath_booking_id).status,'pending');assert.equal(state(second.bath_booking_id).errorCode,'VK_6');assert(!JSON.stringify(state(second.bath_booking_id)).includes('secret-test-key'))});
+test('retry respects backoff',()=>{ctx.lanaWebNotificationSend(second.bath_booking_id,now);assert.equal(calls.length,2)});
+test('later retry uses same VK random id and completes',()=>{fail=false;ctx.lanaWebNotificationSend(second.bath_booking_id,new Date(+now+300001));assert.equal(calls.length,3);assert.equal(calls[1].random_id,calls[2].random_id);assert.equal(state(second.bath_booking_id).status,'sent')});
+test('cancelled event never sends',()=>{cancelled=true;ctx.lanaWebNotifyBooking({...flow,bath_booking_id:'bath3234567890'},now);assert.equal(calls.length,3);assert.equal(state('bath3234567890').status,'cancelled');cancelled=false});
+test('lease prevents parallel send',()=>{const f={...flow,bath_booking_id:'bath4234567890'};ctx.lanaWebNotificationEnqueue(f,now);const q=state(f.bath_booking_id);q.lease=+now+60000;props.set('LW_VK_'+q.id,JSON.stringify(q));ctx.lanaWebNotificationSend(q.id,now);assert.equal(calls.length,3)});
+test('recovery finds persisted new website booking only',()=>{props.set('LW_VK_RECOVERY_FROM',String(+now-1000));props.set('BATH_FLOW_web_test',JSON.stringify({stage:'booked',updated:+now,view:{...flow,bath_booking_id:'bath5234567890'}}));props.set('BATH_FLOW_278377625',JSON.stringify({stage:'booked',updated:+now,view:{...flow,bath_booking_id:'bath6234567890'}}));ctx.retryLanaWebNotifications();assert.equal(state('bath5234567890').status,'sent');assert(!props.has('LW_VK_bath6234567890'))});
+console.log(n+' notification tests passed (mocked VK/calendar).');
