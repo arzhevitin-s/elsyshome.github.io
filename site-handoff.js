@@ -44,7 +44,7 @@ async function bathContinueInVK(button, intent, formId) {
   } finally { button.disabled = false; }
 }
 
-if (BATH_SITE_ENABLED || new URLSearchParams(location.search).get('lana_test') === '1') {
+if ((BATH_SITE_ENABLED || new URLSearchParams(location.search).get('lana_test') === '1') && new URLSearchParams(location.search).get('lana_chat_test') !== '1') {
   document.querySelectorAll('[data-lana-intent]').forEach(button => {
     button.hidden = false;
     button.addEventListener('click', () => bathContinueInVK(button, button.dataset.lanaIntent, button.dataset.form));
