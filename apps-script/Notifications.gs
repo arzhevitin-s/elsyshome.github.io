@@ -20,9 +20,13 @@ function lanaWebNotificationEnqueue(flow, now) {
   return lanaWebLock(()=>{
     const p=PropertiesService.getScriptProperties(), key='LW_VK_'+id;
     if(p.getProperty(key))return;
+    const sequence=Number(p.getProperty('LANA_BOOKING_SEQUENCE')||0)+1;
+    if(!Number.isSafeInteger(sequence)||sequence<1)throw new Error('INVALID_BOOKING_SEQUENCE');
+    p.setProperty('LANA_BOOKING_SEQUENCE',String(sequence));
+    const number='ЗМ-'+String(sequence).padStart(4,'0');
     const message='ТЕСТ — Лана | Заявка с сайта\n'+String(flow.bath_owner_summary).slice(0,2800)+
-      '\nНомер записи: '+id+'\nЭто тестовая запись, выезд не требуется.';
-    p.setProperty(key,JSON.stringify({id,message,status:'pending',attempts:0,created:now.getTime(),next:now.getTime()}));
+      '\nНомер заявки: '+number+'\nЭто тестовая запись, выезд не требуется.';
+    p.setProperty(key,JSON.stringify({id,number,message,status:'pending',attempts:0,created:now.getTime(),next:now.getTime()}));
   });
 }
 function lanaWebNotificationSend(id, now) {
@@ -53,7 +57,7 @@ function lanaWebNotificationSend(id, now) {
     const raw=p.getProperty(key);if(!raw)return;
     const q=JSON.parse(raw);if(q.status!=='pending')return;
     if(messageId||cancelled) {
-      p.setProperty(key,JSON.stringify({id,status:cancelled?'cancelled':'sent',messageId,created:q.created,finished:now.getTime()}));
+      p.setProperty(key,JSON.stringify({id,number:q.number,status:cancelled?'cancelled':'sent',messageId,created:q.created,finished:now.getTime()}));
     } else {
       q.attempts++;delete q.lease;q.errorCode=errorCode;
       q.next=now.getTime()+Math.min(3600000,300000*Math.pow(2,Math.min(q.attempts-1,4)));
