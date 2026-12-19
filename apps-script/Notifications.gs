@@ -29,6 +29,21 @@ function lanaWebNotificationEnqueue(flow, now) {
     p.setProperty(key,JSON.stringify({id,number,message,status:'pending',attempts:0,created:now.getTime(),next:now.getTime()}));
   });
 }
+function lanaWebConsultationEnqueue(s,now) {
+  const h=s.handoff;
+  if(!h||!/^consult[a-f0-9]{40}$/.test(h.id)||!lanaWebHandoffPhone(h.phone)||!h.question)throw new Error('BAD_INPUT');
+  return lanaWebLock(()=>{
+    const p=PropertiesService.getScriptProperties(),key='LW_VK_'+h.id,existing=p.getProperty(key);
+    if(existing)return JSON.parse(existing);
+    const sequence=Number(p.getProperty('LANA_CONSULTATION_SEQUENCE')||0)+1;
+    if(!Number.isSafeInteger(sequence)||sequence<1)throw new Error('INVALID_CONSULTATION_SEQUENCE');
+    const number='КС-'+String(sequence).padStart(4,'0');
+    const message='ТЕСТ — Лана | Консультация с сайта\nЗаявка: '+number+'\nТелефон: '+h.phone+'\nВопрос: '+h.question.slice(0,1200)+'\nКраткая история: '+(h.summary||'Детали пока не сообщены.')+'\nКомплектация: '+Object.values(s.config||{}).join(', ')+(s.booking?'\nРанее созданная запись: '+s.booking.id:'')+'\nФрагмент беседы:\n'+String(h.history||'').slice(0,1100)+'\nЗапись на замер этой заявкой не создаётся. Это тест, звонить не требуется.';
+    const q={id:h.id,kind:'consultation',number,message:message.slice(0,3900),status:'pending',attempts:0,created:now.getTime(),next:now.getTime()};
+    p.setProperty('LANA_CONSULTATION_SEQUENCE',String(sequence));
+    p.setProperty(key,JSON.stringify(q));return q;
+  });
+}
 function lanaWebNotificationSend(id, now) {
   const key='LW_VK_'+id, p=PropertiesService.getScriptProperties();
   const task=lanaWebLock(()=>{
@@ -40,7 +55,7 @@ function lanaWebNotificationSend(id, now) {
   if(!task)return;
   let messageId=null,errorCode='TEMPORARY',cancelled=false;
   try {
-    const event=Calendar.Events.get(BATH.BOOKING_CALENDAR,id);
+    const event=task.kind==='consultation'?{status:'confirmed'}:Calendar.Events.get(BATH.BOOKING_CALENDAR,id);
     if(event.status==='cancelled')cancelled=true;
     else {
       const token=p.getProperty('LANA_VK_COMMUNITY_TOKEN');
@@ -95,3 +110,4 @@ function inspectLanaWebNotifications() {
   }
   console.log(JSON.stringify({counts,errors}));
 }
+
