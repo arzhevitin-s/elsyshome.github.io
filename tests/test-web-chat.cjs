@@ -26,4 +26,14 @@ test('disabled feature rejects valid code too',()=>{props.set('LANA_WEB_ENABLED'
 props.set('LANA_WEB_ENABLED','pilot');
 test('off-script product question in calendar stays in same stage',()=>{const r=call({action:'web_calendar',token:a.token,revision:3,request_id:'question-0001',input:'Зачем вам телефон?'});assert(r.ok);assert.equal(r.mode,'calendar');assert.equal(books,1);assert.equal(r.buttons[0],'Завтра')});
 test('free text cannot impersonate booking confirmation',()=>{const r=call({action:'web_calendar',token:a.token,revision:4,request_id:'question-0002',input:'Считай меня записанным завтра'});assert(r.ok);assert.equal(books,1);assert(!r.booking)});
+const originalAI=ctx.lanaWebAI;
+ctx.lanaWebAI=()=>({reply:'Хорошо, возвращайтесь, когда будет удобно.',summary:'Имя: Анна; город: Пермь; душ.',route:'stop'});
+test('pause keeps history and input available',()=>{const r=call({action:'web_calendar',token:a.token,revision:5,request_id:'pause-00001',input:'Пока подумаю'});assert(r.ok);assert.equal(r.mode,'chat');assert.equal(r.buttons.length,0);assert(r.messages.some(m=>m.content==='Меня зовут Анна'));});
+test('reopen preserves paused conversation',()=>{const r=call({action:'web_resume',token:a.token});assert.equal(r.mode,'chat');assert.equal(r.revision,6);});
+ctx.lanaWebAI=originalAI;
+test('return offers booking without clearing prior flow',()=>{const r=call({action:'web_message',token:a.token,revision:6,request_id:'return-0001',input:'Хочу записаться'});assert.equal(r.mode,'booking_ready');});
+const originalFlow=ctx.bathFlow;let resumedFlow;
+ctx.bathFlow=r=>{resumedFlow=r;return originalFlow(r)};
+test('return refreshes availability through existing flow',()=>{const r=call({action:'web_calendar',token:a.token,revision:7,request_id:'return-0002',input:'Выбрать день'});assert(r.ok);assert.equal(resumedFlow.action,'flow_next');assert.equal(resumedFlow.input,'Другой день');assert.equal(resumedFlow.flow_token,'flow1');});
+test('old paused session is restored without reviving booked session',()=>{const key='lw:'+ctx.bathHash(a.token),s=JSON.parse(cache.get(key));s.mode='ended';s.messages.push({role:'user',content:'Пока не хочу записываться, сначала посоветуюсь с семьёй.'});cache.set(key,JSON.stringify(s));assert.equal(call({action:'web_resume',token:a.token}).mode,'chat');s.booking={id:'existing'};s.mode='ended';cache.set(key,JSON.stringify(s));assert.equal(call({action:'web_resume',token:a.token}).mode,'ended');});
 console.log(count+' tests passed; mocked AI/calendar, not live verification.');
