@@ -55,6 +55,7 @@ function lanaWebHandle(r,now) {
   let snapshot=lanaWebLock(()=>{
     const raw=CacheService.getScriptCache().get(key);if(!raw)throw new Error('SESSION_EXPIRED');
     const s=JSON.parse(raw);if(s.expires<=now.getTime())throw new Error('SESSION_EXPIRED');
+    if(s.mode==='ended'&&!s.booking&&s.messages.filter(m=>m.role==='user').slice(-1).some(m=>/пока не хочу записываться|посоветуюсь с семь[её]й|пока подумаю/i.test(m.content))){s.mode='chat';s.buttons=[];s.paused=true;lanaWebSave(key,s);}
     if(r.action==='web_resume')return {done:lanaWebReply(s)};
     if(r.action==='web_forget'){CacheService.getScriptCache().remove(key);return {done:{ok:true}};}
     if(!/^[a-zA-Z0-9_-]{8,80}$/.test(String(r.request_id||'')))throw new Error('BAD_INPUT');
@@ -73,7 +74,7 @@ function lanaWebHandle(r,now) {
   try {
     let answer;
     if(r.action==='web_calendar' && lanaWebIsCalendarInput(s,String(r.input))) {
-      const flow= bathFlow({action:s.mode==='booking_ready'?'flow_start':'flow_next',input:r.input,flow_token:s.flowToken,summary:s.summary},s.id,p.getProperty('BATH_SECRET'),now,'test');
+      const flow= bathFlow({action:s.mode==='booking_ready'&&!s.flowToken?'flow_start':'flow_next',input:s.mode==='booking_ready'&&s.flowToken?'Другой день':r.input,flow_token:s.flowToken,summary:s.summary},s.id,p.getProperty('BATH_SECRET'),now,'test');
       answer=String(flow.bath_calendar_text||'').replace(/здесь, во ВКонтакте/g,'по телефону +7 982 495-92-48').replace(/напишите здесь специалисту/g,'позвоните специалисту: +7 982 495-92-48');
       s.flowToken=flow.bath_flow_token;
       s.buttons=Array.from({length:7},(_,i)=>flow['bath_btn_'+(i+1)]).filter(Boolean);
@@ -86,7 +87,7 @@ function lanaWebHandle(r,now) {
       if(result.route==='booking' && s.mode==='chat'){s.mode='booking_ready';s.buttons=['Выбрать день'];}
       else if(['calendar','booking_ready'].includes(s.mode)){s.buttons=snapshot.buttons||[];}
       if(result.route==='human'){s.mode='ended';answer='Вы можете связаться со специалистом по телефону +7 982 495-92-48. Он поможет с вашим вопросом.';}
-      if(result.route==='stop'){s.mode='ended';s.buttons=[];}
+      if(result.route==='stop'){s.mode='chat';s.paused=true;s.buttons=[];}
     }
     s.messages.push({role:'user',content:String(r.input).trim()},{role:'assistant',content:answer});
     s.messages=s.messages.slice(-30);s.rev++;s.turns++;delete s.pending;
