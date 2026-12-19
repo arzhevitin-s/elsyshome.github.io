@@ -72,3 +72,5 @@
 - 28 mocked backend tests passed, including next-day return after clearing cache, migration, deletion and storage budget. Google live verifyLanaDurableSession passed restore after cache removal and deletion; no booking or notification created by probe.
 - User confirmed two-client conflict protection, pause/resume and retained memory. Calendar has one latest TEST event bathe088e547cda42cb6625d1b22c5df87df8100161de88e0570 at 22 Dec 12:00–14:00; cleanup pending.
 - Public launch remains off. Website browser-restart verification and next-day live user confirmation pending.
+
+- Browser verification completed: after reloading the updated asset (`lana-chat.js?v=20261220-retention7`), a different ordinary user tab restored Marina's complete history without requesting the pilot code. Old cached HTML initially loaded pilot1; reload fixed it. Actual overnight return remains for user acceptance; backend simulated next-day/cache-loss tests passed.
