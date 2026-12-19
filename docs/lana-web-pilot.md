@@ -60,3 +60,15 @@
 - В журнале Google подтверждены успешные автоматические запуски retryLanaWebNotifications каждые 5 минут, включая 17:18, 17:23, 17:28, 17:33 и 17:38.
 - Опубликована версия 9 с последовательными номерами ЗМ-0001 и далее в новых уведомлениях. Длинный календарный ID хранится внутри очереди. Нумерация проверена локально; новое живое уведомление с коротким номером ещё ожидается в следующем тесте.
 - Следующий тест: два независимых браузерных контекста, разные данные, одинаковый слот, оба доведены до подтверждения до первого бронирования. После первого подтверждения второму клиенту должно быть отказано в занятом слоте с предложением другого времени. Результат ещё не получен.
+
+
+## 2026-12-20 — seven-day retention (v12, private pilot)
+
+- Deployment v12 confirmed 00:09 Perm. SessionStore.gs is appended to live WebChat.gs; repository keeps it separate. Do not duplicate its declarations when deploying.
+- Seven-day fixed expiry from chat start (legacy live sessions migrate at first access); gzip chunks in Script Properties, 350 KB total-property safety budget, cache-independent reads. This bounded storage is for private pilot, not production-scale acceptance.
+- Existing five-minute notification worker also expires sessions/contact-flow state. Forget deletes session/chunks/contact-flow; existing calendar booking is not cancelled.
+- Browser token/pilot code moved from sessionStorage to localStorage; no chat content or ProxyAPI key stored there. Same browser/profile required; clearing site data or closing all incognito windows loses return access.
+- Live Code.gs adjustment in >24h stale flow branch: preserve address/phone for user IDs starting web_; refresh dates with bathFlowDays. VK behaviour remains unchanged.
+- 28 mocked backend tests passed, including next-day return after clearing cache, migration, deletion and storage budget. Google live verifyLanaDurableSession passed restore after cache removal and deletion; no booking or notification created by probe.
+- User confirmed two-client conflict protection, pause/resume and retained memory. Calendar has one latest TEST event bathe088e547cda42cb6625d1b22c5df87df8100161de88e0570 at 22 Dec 12:00–14:00; cleanup pending.
+- Public launch remains off. Website browser-restart verification and next-day live user confirmation pending.
