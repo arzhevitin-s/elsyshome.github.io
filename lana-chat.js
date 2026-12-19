@@ -19,7 +19,7 @@
   async function openChat(){$('.panel').hidden=false;$('.launch').hidden=true;if(token&&!busy){disabled(true);try{render(await request({action:'web_resume'}));}catch(e){$('.status').textContent=e.message;}finally{disabled(false);}}else $('.access').focus();}
   $('.launch').onclick=openChat;
   const mainCta=document.querySelector('[data-status="lanaResultStatus"]');
-  if(mainCta){mainCta.hidden=false;mainCta.textContent='Обсудить ремонт с Ланой';mainCta.addEventListener('click',openChat);const hint=document.getElementById('lanaResultStatus');if(hint)hint.textContent='Лана ответит на вопросы и поможет выбрать время бесплатного выезда.';}
+  if(mainCta){mainCta.hidden=false;mainCta.textContent='Обсудить ремонт с Ланой';mainCta.addEventListener('click',openChat);const hint=document.getElementById('lanaResultStatus');if(hint)hint.textContent='Лана ответит на вопросы и поможет выбрать время бесплатного замера.';}
   $('.close').onclick=()=>{$('.panel').hidden=true;$('.launch').hidden=false;};$('.start').onclick=start;
   $('.form').onsubmit=e=>{e.preventDefault();send($('.form textarea').value);};
   $('.form textarea').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send(e.target.value);}};
