@@ -412,7 +412,7 @@ function retryLanaWebMoves(now) {
 // A clear contact correction updates only this visitor's existing booking.
 function lanaWebPhoneCorrection(input) {
   const t=String(input).trim();
-  return !/[?？]/.test(t)&&!/(?:^|\s)(?:не|если|как|можно)\s+(?:замен|измен|исправ)/i.test(t)&&/телефон|номер/i.test(t)&&/замен|измен|исправ|ошиб|новый|другой|правильн/i.test(t);
+  return !/[?？]/.test(t)&&!/(?:^|\s)(?:не|если|как|можно)\s+(?:замен|измен|исправ)/i.test(t)&&/(?:замен|измен|исправ)[а-яё]*\s+(?:мой\s+)?(?:телефон|номер)|(?:новый|правильный|другой)\s+(?:телефон|номер)|ошиб[а-яё]*\s+в\s+(?:телефон|номер)|(?:телефон|номер)[^.!?]{0,20}(?:замен|исправ|измен)/i.test(t);
 }
 function lanaWebCorrectPhone(s,input,requestId,now) {
   const candidates=String(input).match(/\+?\d[\d ()-]{7,}\d/g)||[];
@@ -512,7 +512,7 @@ function lanaWebDescription(event,fields,start) {
 }
 function lanaWebDetailsText(j) {return (j.kind==='name'?'Имя сохранила: '+j.fields.name+'.':'Адрес изменила: '+j.fields.address+'.')+'\nЗамер: '+lanaWebDate(j.start)+'.\nТелефон: '+j.fields.phone+'\nЕсли нужно что-то ещё уточнить — пишите.';}
 function lanaWebDetailsApply(s,j) {
-  s.booking.start=j.start;s.mode='chat';s.buttons=[];delete s.handoff;delete s.detailEdit;
+  s.booking.start=j.start;s.mode='chat';s.buttons=[];delete s.handoff;delete s.detailEdit;delete s.phoneEdit;
   s.profileName=j.fields.name||s.profileName||'';
   if(s.move){s.move.address=j.fields.address;s.move.phone=j.fields.phone;}
   s.summary=('Актуальные данные: имя '+j.fields.name+'; адрес '+j.fields.address+'; телефон '+j.fields.phone+'. '+(s.summary||'')).slice(0,1600);
