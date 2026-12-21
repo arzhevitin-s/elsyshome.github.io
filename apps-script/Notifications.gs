@@ -87,6 +87,7 @@ function retryLanaWebNotifications() {
   try{if(typeof retryLanaWebCancellations==='function')retryLanaWebCancellations(now);}catch(e){console.log('LANA_CANCEL_RECOVERY_PENDING');}
   try{if(typeof retryLanaWebMoves==='function')retryLanaWebMoves(now);}catch(e){console.log('LANA_MOVE_RECOVERY_PENDING');}
   try{if(typeof retryLanaWebContacts==='function')retryLanaWebContacts(now);}catch(e){console.log('LANA_CONTACT_RECOVERY_PENDING');}
+  try{if(typeof retryLanaWebDetails==='function')retryLanaWebDetails(now);}catch(e){console.log('LANA_DETAILS_RECOVERY_PENDING');}
   // Recover confirmed bookings even if the request stopped before enqueueing.
   const all=p.getProperties();
   for(const key of Object.keys(all).filter(k=>k.indexOf('BATH_FLOW_web_')===0)) {
