@@ -5,7 +5,7 @@ const zlib=require('node:zlib'),blob=s=>({getBytes:()=>Buffer.from(s),getDataAsS
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/SessionStore.gs','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/WebChat.gs','utf8'),ctx);
 
 const now=new Date('2026-12-21T12:45:00Z');
-const call=r=>ctx.lanaWebDispatch({pilot:'private-test-code',...r},now);
+const call=r=>{now.setTime(now.getTime()+6000);return ctx.lanaWebDispatch({pilot:'private-test-code',...r},now);};
 let count=0;function test(name,fn){fn();count++;console.log('PASS '+name)}
 const savedFetch=ctx.UrlFetchApp.fetch;
 for(const kind of ['HTTP429','HTTP500','TIMEOUT','BAD_JSON','INCOMPLETE'])test('AI '+kind+' keeps history and permits retry',()=>{
