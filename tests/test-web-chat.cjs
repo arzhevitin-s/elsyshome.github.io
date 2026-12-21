@@ -77,11 +77,13 @@ test('new successful booking leaves input and specialist action available',()=>{
  bookedReply=call({action:'web_calendar',token:n.token,revision:0,request_id:'book-final-123',input:'Подтвердить запись'});ctx.bathFlow=old;
  assert(bookedReply.ok);assert.equal(bookedReply.mode,'chat');assert.equal(bookedReply.booking.id,'booking-test');assert(bookedReply.buttons.includes('Специалист'));
 });
-test('cancellation prepares request with booking reference and no calendar mutation',()=>{
- const before=books,vkBefore=vkCalls.length;
+test('explicit cancellation dispatches directly without handoff confirmation',()=>{
+ const before=books;let seen;
+ const original=ctx.lanaWebCancelBooking;
+ ctx.lanaWebCancelBooking=(s,input)=>{seen={id:s.booking.id,input};s.cancelledBooking=s.booking;delete s.booking;s.mode='chat';s.buttons=[];return 'Запись отменена';};
  const r=call({action:'web_message',token:bookedToken,revision:bookedReply.revision,request_id:'book-cancel-123',input:'Хочу отменить замер, планы изменились'});
- assert(r.ok);assert.equal(r.mode,'handoff');assert(r.buttons.includes('Отправить специалисту'));assert.match(r.messages.at(-1).content,/отмена ещё не выполнены/);assert.match(r.messages.at(-1).content,/79000000000/);assert.equal(r.booking.id,'booking-test');assert.equal(books,before);assert.equal(vkCalls.length,vkBefore);
- const saved=JSON.parse(ctx.lanaWebLoad('lw:'+ctx.bathHash(bookedToken)));assert.match(saved.handoff.summary,/booking-test/);
+ ctx.lanaWebCancelBooking=original;
+ assert(r.ok);assert.equal(r.mode,'chat');assert.equal(r.buttons.length,0);assert.match(r.messages.at(-1).content,/отменена/);assert(!r.booking);assert.equal(seen.id,'booking-test');assert.equal(books,before);
 });
 
 console.log(count+' tests passed; mocked AI/calendar/VK, not live verification.');
