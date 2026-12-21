@@ -4,7 +4,7 @@ const ctx={console,PropertiesService:{getScriptProperties:()=>({getProperty:k=>p
 const zlib=require('node:zlib'),blob=s=>({getBytes:()=>Buffer.from(s),getDataAsString:()=>Buffer.from(s).toString('utf8')});Object.assign(ctx.Utilities,{newBlob:blob,gzip:b=>blob(zlib.gzipSync(b.getBytes())),ungzip:b=>blob(zlib.gunzipSync(b.getBytes())),base64Encode:b=>Buffer.from(b).toString('base64'),base64Decode:s=>Buffer.from(s,'base64')});
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/SessionStore.gs','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/../apps-script/WebChat.gs','utf8'),ctx);
 const now=new Date('2026-12-18T16:00:00Z');let count=0;
-function call(r){return ctx.lanaWebDispatch({pilot:'private-test-code',...r},now)}
+function call(r){now.setTime(now.getTime()+6000);return ctx.lanaWebDispatch({pilot:'private-test-code',...r},now)}
 function test(name,fn){fn();count++;console.log('PASS '+name)}
 let a,b;
 test('closed pilot rejects unauthenticated access',()=>assert.equal(call({action:'web_start',pilot:'bad',consent:true}).code,'WEB_AUTH'));
