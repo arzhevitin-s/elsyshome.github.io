@@ -36,7 +36,7 @@ test('return offers booking without clearing prior flow',()=>{const r=call({acti
 const originalFlow=ctx.bathFlow;let resumedFlow;
 ctx.bathFlow=r=>{resumedFlow=r;return originalFlow(r)};
 test('return refreshes availability through existing flow',()=>{const r=call({action:'web_calendar',token:a.token,revision:7,request_id:'return-0002',input:'Выбрать день'});assert(r.ok);assert.equal(resumedFlow.action,'flow_next');assert.equal(resumedFlow.input,'Другой день');assert.equal(resumedFlow.flow_token,'flow1');});
-test('old paused session is restored without reviving booked session',()=>{const key='lw:'+ctx.bathHash(a.token),s=JSON.parse(cache.get(key));s.mode='ended';s.messages.push({role:'user',content:'Пока не хочу записываться, сначала посоветуюсь с семьёй.'});ctx.lanaWebSave(key,s);assert.equal(call({action:'web_resume',token:a.token}).mode,'chat');s.booking={id:'existing'};s.mode='ended';ctx.lanaWebSave(key,s);assert.equal(call({action:'web_resume',token:a.token}).mode,'ended');});
+test('old paused session is restored without reviving booked session',()=>{const key='lw:'+ctx.bathHash(a.token),s=JSON.parse(cache.get(key));s.mode='ended';s.messages.push({role:'user',content:'Пока не хочу записываться, сначала посоветуюсь с семьёй.'});ctx.lanaWebSave(key,s);assert.equal(call({action:'web_resume',token:a.token}).mode,'chat');s.booking={id:'existing'};s.mode='ended';ctx.lanaWebSave(key,s);assert.equal(call({action:'web_resume',token:a.token}).mode,'chat');assert.equal(call({action:'web_resume',token:a.token}).booking.id,'existing');});
 test('next-day return works after all cache entries disappear',()=>{cache.clear();const r=ctx.lanaWebDispatch({pilot:'private-test-code',action:'web_resume',token:a.token},new Date(now.getTime()+86400000));assert(r.ok);assert(r.messages.some(m=>m.content==='Меня зовут Анна'));});
 test('legacy cached session migrates without losing history',()=>{const token='a'.repeat(64),key='lw:'+ctx.bathHash(token);cache.set(key,JSON.stringify({id:'web_legacy',rev:0,turns:0,mode:'chat',expires:now.getTime()+21600000,messages:[{role:'user',content:'Меня зовут Олег'}]}));const r=call({action:'web_resume',token});assert(r.ok);assert.equal(r.expires,now.getTime()+7*86400000);cache.clear();assert(call({action:'web_resume',token}).messages.some(m=>m.content.includes('Олег')));});
 test('forget removes durable chunks and related contact state',()=>{const token='a'.repeat(64);props.set('BATH_FLOW_web_legacy','contact');assert(call({action:'web_forget',token}).ok);assert(!props.has('BATH_FLOW_web_legacy'));assert(![...props.keys()].some(k=>k.includes(ctx.bathHash(token))));});
@@ -67,5 +67,22 @@ test('consultation refusal does not send and preserves dialogue',()=>{handoffSta
 test('already known booking phone is reused but requires confirmation',()=>{h=call({action:'web_start',consent:true});const key='lw:'+ctx.bathHash(h.token),s=JSON.parse(ctx.lanaWebLoad(key));props.set('BATH_FLOW_'+s.id,JSON.stringify({phone:'+79000000000'}));step('Специалист');step('Есть ли рассрочка?');assert(h.buttons.includes('Отправить специалисту'));assert.equal(vkCalls.length,1)});
 test('VK outage queues consultation and retry keeps same random id',()=>{vkFailure=true;step('Отправить специалисту');assert(h.messages.at(-1).content.includes('принята'));const q=[...props.values()].map(v=>{try{return JSON.parse(v)}catch{return null}}).find(v=>v&&v.kind==='consultation'&&v.status==='pending');assert(q);const before=vkCalls.length;ctx.lanaWebNotificationSend(q.id,now);assert.equal(vkCalls.length,before);vkFailure=false;ctx.lanaWebNotificationSend(q.id,new Date(+now+300001));assert.equal(vkCalls.at(-1).random_id,vkCalls.at(-2).random_id);assert.equal(JSON.parse(props.get('LW_VK_'+q.id)).status,'sent');assert.equal(calendarReads,0)});
 test('accepted queue survives interruption before session commit',()=>{handoffStart();step('Передать текущий вопрос');step('+79000000000');const key='lw:'+ctx.bathHash(h.token),s=JSON.parse(ctx.lanaWebLoad(key));ctx.lanaWebConsultationEnqueue(s,now);const before=vkCalls.length;const r=call({action:'web_resume',token:h.token});assert.equal(r.mode,'chat');assert.match(r.messages.at(-1).content,/принята/);assert.equal(vkCalls.length,before)});
+
+let bookedToken,bookedReply;
+test('new successful booking leaves input and specialist action available',()=>{
+ const n=call({action:'web_start',consent:true});bookedToken=n.token;
+ const k='lw:'+ctx.bathHash(n.token),s=JSON.parse(ctx.lanaWebLoad(k));s.mode='calendar';s.buttons=['Подтвердить запись'];ctx.lanaWebSave(k,s);
+ props.set('BATH_FLOW_'+s.id,JSON.stringify({phone:'+79000000000'}));
+ const old=ctx.bathFlow;ctx.bathFlow=()=>({bath_flow_route:'done',bath_booking_id:'booking-test',bath_booking_start:'2026-12-24T12:00:00+05:00',bath_calendar_text:'Запись подтверждена'});ctx.lanaWebNotifyBooking=()=>{};
+ bookedReply=call({action:'web_calendar',token:n.token,revision:0,request_id:'book-final-123',input:'Подтвердить запись'});ctx.bathFlow=old;
+ assert(bookedReply.ok);assert.equal(bookedReply.mode,'chat');assert.equal(bookedReply.booking.id,'booking-test');assert(bookedReply.buttons.includes('Специалист'));
+});
+test('cancellation prepares request with booking reference and no calendar mutation',()=>{
+ const before=books,vkBefore=vkCalls.length;
+ const r=call({action:'web_message',token:bookedToken,revision:bookedReply.revision,request_id:'book-cancel-123',input:'Хочу отменить замер, планы изменились'});
+ assert(r.ok);assert.equal(r.mode,'handoff');assert(r.buttons.includes('Отправить специалисту'));assert.match(r.messages.at(-1).content,/отмена ещё не выполнены/);assert.match(r.messages.at(-1).content,/79000000000/);assert.equal(r.booking.id,'booking-test');assert.equal(books,before);assert.equal(vkCalls.length,vkBefore);
+ const saved=JSON.parse(ctx.lanaWebLoad('lw:'+ctx.bathHash(bookedToken)));assert.match(saved.handoff.summary,/booking-test/);
+});
+
 console.log(count+' tests passed; mocked AI/calendar/VK, not live verification.');
 
