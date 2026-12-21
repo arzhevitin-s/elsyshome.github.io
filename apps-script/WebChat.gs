@@ -73,6 +73,7 @@ function lanaWebHandle(r,now) {
     if(s.booking){const c=JSON.parse(p.getProperty('LW_CANCEL_'+s.booking.id)||'null');if(c&&c.status==='cancelled'&&c.user===s.id){lanaWebApplyCancellation(s,c);s.messages.push({role:'assistant',content:lanaWebCancellationText(c)});s.messages=s.messages.slice(-30);s.rev++;s.last=null;delete s.pending;lanaWebSave(key,s);}}
     if(s.mode==='ended'&&s.booking){s.mode='chat';s.buttons=['Специалист'];if(s.last&&s.last.reply){s.last.reply.mode='chat';s.last.reply.buttons=s.buttons;}lanaWebSave(key,s);}
     if(s.move){const j=JSON.parse(p.getProperty('LW_MOVE_'+s.move.id)||'null');if(j&&j.status==='done'&&j.user===s.id){const pendingId=s.pending&&s.pending.id;lanaWebMoveApply(s,j);s.messages.push({role:'assistant',content:lanaWebMoveText(j)});s.rev++;delete s.pending;if(pendingId)s.last={id:pendingId,reply:lanaWebReply(s)};lanaWebSave(key,s);}}
+    if(s.booking&&s.pending){const cid='contact'+bathHash(s.id+':'+s.booking.id+':'+s.pending.id).slice(0,40);const j=JSON.parse(p.getProperty('LW_CONTACT_'+cid)||'null');if(j&&j.status==='done'&&j.user===s.id){const pendingId=s.pending.id;lanaWebContactApply(s,j);s.messages.push({role:'assistant',content:lanaWebContactText(j)});s.rev++;delete s.pending;s.last={id:pendingId,reply:lanaWebReply(s)};lanaWebSave(key,s);}}
     if(r.action==='web_resume')return {done:lanaWebReply(s)};
     if(r.action==='web_forget'){lanaWebDelete(key);return {done:{ok:true}};}
     if(!/^[a-zA-Z0-9_-]{8,80}$/.test(String(r.request_id||'')))throw new Error('BAD_INPUT');
@@ -93,6 +94,8 @@ function lanaWebHandle(r,now) {
     let answer;
     if((s.booking||s.cancelledBooking)&&lanaWebCancellationRequested(r.input)) {
       try{answer=lanaWebCancelBooking(s,String(r.input).trim(),now);}catch(e){console.log('LANA_CANCEL_PENDING');s.mode='chat';s.buttons=['Специалист'];answer='Пока не удалось подтвердить отмену замера. Повторите просьбу чуть позже или позвоните +7 982 495-92-48. Подтверждение отмены появится здесь после проверки календаря.';}
+    } else if(s.booking&&(lanaWebPhoneCorrection(r.input)||(s.phoneEdit&&/^[+\d\s()-]+$/.test(String(r.input).trim())))) {
+      answer=lanaWebCorrectPhone(s,String(r.input).trim(),r.request_id,now);
     } else if(s.booking&&lanaWebMoveRequested(r.input)&&!s.move) {
       answer=lanaWebMoveStart(s,now);
     } else if(s.move&&(answer=lanaWebMoveStep(s,String(r.input).trim(),now))!==null) {
@@ -395,5 +398,61 @@ function retryLanaWebMoves(now) {
     try {lanaWebLock(()=>{const e=Calendar.Events.get(BATH.BOOKING_CALENDAR,j.bookingId);bathOwned(e,j.user);
       if(e.status!=='cancelled'&&((e.extendedProperties||{}).private||{}).lana_move===j.id&&Date.parse(e.start.dateTime)===Date.parse(j.start)){j.status='done';p.setProperty(key,JSON.stringify(j));lanaWebMoveEnqueue(j,now);}
     });}catch(e){console.log('LANA_MOVE_RECOVERY_PENDING');}
+  }
+}
+
+// A clear contact correction updates only this visitor's existing booking.
+function lanaWebPhoneCorrection(input) {
+  const t=String(input).trim();
+  return !/[?？]/.test(t)&&!/(?:^|\s)(?:не|если|как|можно)\s+(?:замен|измен|исправ)/i.test(t)&&/телефон|номер/i.test(t)&&/замен|измен|исправ|ошиб|новый|другой|правильн/i.test(t);
+}
+function lanaWebCorrectPhone(s,input,requestId,now) {
+  const candidates=String(input).match(/\+?\d[\d ()-]{7,}\d/g)||[];
+  const phones=candidates.map(lanaWebHandoffPhone);
+  if(phones.length!==1||!phones[0]) {s.phoneEdit=true;s.mode='chat';s.buttons=[];delete s.handoff;return 'Напишите новый телефон: 11 цифр, начиная с +7 или 8. Остальные данные записи сохраню.';}
+  const phone=phones[0],id='contact'+bathHash(s.id+':'+s.booking.id+':'+requestId).slice(0,40);
+  const p=PropertiesService.getScriptProperties();
+  const j=lanaWebLock(()=>{
+    const event=Calendar.Events.get(BATH.BOOKING_CALENDAR,s.booking.id);bathOwned(event,s.id);
+    if(event.status==='cancelled')throw new Error('BOOKING_CANCELLED');
+    const desc=String(event.description||''),old=(desc.match(/(?:^|\n)Телефон: ([^\n]*)/)||[])[1]||'';
+    let j=JSON.parse(p.getProperty('LW_CONTACT_'+id)||'null');
+    if(j&&j.user!==s.id)throw new Error('NOT_OWNER');
+    if(!j){const ticket=JSON.parse(p.getProperty('LW_VK_'+s.booking.id)||'null');j={id,user:s.id,bookingId:s.booking.id,phone,oldPhone:old,address:(desc.match(/(?:^|\n)Адрес: ([^\n]*)/)||[])[1]||'',start:event.start.dateTime,number:ticket&&ticket.number||'',created:now.getTime(),status:'prepared',changed:old!==phone};p.setProperty('LW_CONTACT_'+id,JSON.stringify(j));}
+    if(old!==phone) {
+      const description=/(?:^|\n)Телефон: [^\n]*/.test(desc)?desc.replace(/(^|\n)Телефон: [^\n]*/g,'$1Телефон: '+phone):desc+'\nТелефон: '+phone;
+      Calendar.Events.patch({description,extendedProperties:{private:Object.assign({},(event.extendedProperties||{}).private||{},{lana_contact:id})}},BATH.BOOKING_CALENDAR,s.booking.id,{sendUpdates:'none'});
+      const saved=Calendar.Events.get(BATH.BOOKING_CALENDAR,s.booking.id);
+      if(!String(saved.description||'').includes('Телефон: '+phone)||Date.parse(saved.start.dateTime)!==Date.parse(j.start))throw new Error('CONTACT_UNCONFIRMED');
+    }
+    j.status='done';p.setProperty('LW_CONTACT_'+id,JSON.stringify(j));lanaWebContactEnqueue(j,now);lanaWebContactFlow(j);return j;
+  });
+  lanaWebContactApply(s,j);
+  try{if(j.changed)lanaWebNotificationSend(j.id,now);}catch(e){console.log('LANA_CONTACT_NOTICE_PENDING');}
+  return lanaWebContactText(j);
+}
+function lanaWebContactText(j) {return 'Телефон '+(j.changed?'заменила':'сохранён')+': '+j.phone+'.\nЗамер: '+lanaWebDate(j.start)+'.\nАдрес: '+j.address+'\nЕсли нужно что-то ещё уточнить — пишите.';}
+function lanaWebContactFlow(j) {
+  const p=PropertiesService.getScriptProperties(),key='BATH_FLOW_'+j.user,raw=p.getProperty(key);
+  if(raw){const f=JSON.parse(raw);f.phone=j.phone;if(f.view){f.view.bath_calendar_text=lanaWebContactText(j);if(f.view.bath_owner_summary)f.view.bath_owner_summary=f.view.bath_owner_summary.replace(/Телефон: [^\n]*/g,'Телефон: '+j.phone);}p.setProperty(key,JSON.stringify(f));}
+}
+function lanaWebContactApply(s,j) {
+  s.booking.start=j.start;s.mode='chat';s.buttons=[];
+  s.summary=('Актуальный телефон: '+j.phone+'. '+String(s.summary||'').split(j.oldPhone||'\u0000').join(j.phone)).slice(0,1600);
+  if(s.move)s.move.phone=j.phone;
+  delete s.handoff;delete s.phoneEdit;
+}
+function lanaWebContactEnqueue(j,now) {
+  const p=PropertiesService.getScriptProperties(),key='LW_VK_'+j.id;
+  if(!j.changed||p.getProperty(key))return;
+  p.setProperty(key,JSON.stringify({id:j.id,kind:'contact_update',number:j.number,status:'pending',attempts:0,created:now.getTime(),next:now.getTime(),message:'ТЕСТ — Лана | Изменение телефона\nЗаявка: '+j.number+'\nНовый телефон: '+j.phone+'\nЗамер: '+lanaWebDate(j.start)+'\nАдрес: '+j.address+'\nДата, время и адрес сохранены. Это тест, звонить не требуется.'}));
+}
+function retryLanaWebContacts(now) {
+  const p=PropertiesService.getScriptProperties(),all=p.getProperties();
+  for(const key of Object.keys(all).filter(k=>k.indexOf('LW_CONTACT_')===0)) {
+    const j=JSON.parse(all[key]);if(now.getTime()-j.created>7*86400000){p.deleteProperty(key);continue;}
+    try{lanaWebLock(()=>{const e=Calendar.Events.get(BATH.BOOKING_CALENDAR,j.bookingId);bathOwned(e,j.user);
+      if(e.status!=='cancelled'&&((e.extendedProperties||{}).private||{}).lana_contact===j.id&&String(e.description||'').includes('Телефон: '+j.phone)){j.status='done';p.setProperty(key,JSON.stringify(j));lanaWebContactEnqueue(j,now);lanaWebContactFlow(j);}
+    });}catch(e){console.log('LANA_CONTACT_RECOVERY_PENDING');}
   }
 }
