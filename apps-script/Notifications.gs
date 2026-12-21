@@ -55,7 +55,7 @@ function lanaWebNotificationSend(id, now) {
   if(!task)return;
   let messageId=null,errorCode='TEMPORARY',cancelled=false;
   try {
-    const event=task.kind==='consultation'?{status:'confirmed'}:Calendar.Events.get(BATH.BOOKING_CALENDAR,id);
+    const event=['consultation','cancellation'].includes(task.kind)?{status:'confirmed'}:Calendar.Events.get(BATH.BOOKING_CALENDAR,id);
     if(event.status==='cancelled')cancelled=true;
     else {
       const token=p.getProperty('LANA_VK_COMMUNITY_TOKEN');
@@ -84,6 +84,7 @@ function lanaWebNotificationSend(id, now) {
 function retryLanaWebNotifications() {
   try{if(typeof cleanupLanaWebSessions==='function')cleanupLanaWebSessions();}catch(e){console.log('LANA_SESSION_CLEANUP_PENDING');}
   const now=new Date(), p=PropertiesService.getScriptProperties();
+  try{if(typeof retryLanaWebCancellations==='function')retryLanaWebCancellations(now);}catch(e){console.log('LANA_CANCEL_RECOVERY_PENDING');}
   // Recover confirmed bookings even if the request stopped before enqueueing.
   const all=p.getProperties();
   for(const key of Object.keys(all).filter(k=>k.indexOf('BATH_FLOW_web_')===0)) {
